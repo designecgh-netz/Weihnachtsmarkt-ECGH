@@ -24,7 +24,7 @@ section{display:none;padding:14px}section.on{display:block}
 .map{overflow-x:auto;border-radius:16px;background:var(--card);padding:8px;-webkit-overflow-scrolling:touch}
 svg{display:block;min-width:820px;width:100%;height:auto}
 .r{fill:var(--room);stroke:var(--rs);stroke-width:3}.m text{fill:#fff;font:700 25px system-ui,sans-serif}
-.m.p text{fill:#1a3558}.m circle{stroke:var(--card);stroke-width:4}.m.hl circle{stroke:#ffb703;stroke-width:9}
+.m.p text{fill:#1a3558}.m circle{stroke:var(--card);stroke-width:4}.m.hl circle{stroke:#ffb703;stroke-width:9}.m{cursor:pointer;outline:none}.m:hover circle,.m:focus circle{stroke:#ffb703}#info{display:none;gap:12px;align-items:flex-start;margin:10px 0 0;border-left:5px solid}#info.on{display:flex}#info .b{width:40px;height:40px;font-size:17px;line-height:40px}#info h3{margin:0;font-size:17px}#info p{margin:2px 0 0;color:var(--mut);font-size:13px}#info .cl{margin-left:auto;background:none;border:0;font-size:26px;line-height:1;color:var(--mut);cursor:pointer;padding:0 4px}
 .lg h4{margin:0 0 8px;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
 .it{display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer;font-size:15px}
 .b{width:26px;height:26px;border-radius:50%;color:#fff;font:700 12px/26px system-ui;text-align:center;flex:none}
@@ -37,8 +37,9 @@ svg{display:block;min-width:820px;width:100%;height:auto}
 <section id="ablauf"><div id="ev"></div>
 <div class="leg">Gold: Musik &amp; Gesang · Grau: für Kinder</div>
 <div class="chips"><span>Gemeinsames Weihnachtssingen</span><span>Weihnachtsfilm für Kinder</span><span>Heißgetränke • Kekse • Handgemachtes</span></div></section>
-<section id="plan"><div class="leg">Nach links und rechts wischen. Tippe in der Liste auf einen Eintrag, um ihn im Plan zu markieren.</div>
+<section id="plan"><div class="leg">Nach links und rechts wischen. Tippe auf eine Nummer im Plan, um zu sehen, was dort ist – oder auf einen Eintrag in der Liste, um ihn im Plan zu finden.</div>
 <div class="map"><svg id="sv" viewBox="395 600 1415 450" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="info" class="card" aria-live="polite"></div>
 <div id="lg" style="margin-top:12px"></div></section>
 <section id="infos">
 <div class="card"><h3 class="i">Adresse</h3><p class="x">Ikarusallee 30 · 30179 Hannover</p><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=Ikarusallee+30+30179+Hannover">Route in Google Maps</a></div>
@@ -57,10 +58,18 @@ let s='<rect x="1600" y="600" width="65" height="450" fill="var(--sw)"/><rect x=
 [[947,618,947,710],[1076,618,1076,712],[1262,718,1357,718],[490,938,490,1030]].forEach(l=>s+=`<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="var(--rs)" stroke-width="3"/>`);
 s+='<rect x="920" y="880" width="275" height="90" rx="10" fill="none" stroke="#c9a45c" stroke-width="3" stroke-dasharray="9 7"/><text x="1057" y="995" text-anchor="middle" font-size="19" font-weight="700" letter-spacing="3" fill="#a8894a">VERKAUFSBUDEN</text><text x="618" y="790" text-anchor="middle" font-size="34" font-weight="700" letter-spacing="14" fill="var(--rs)">SAAL</text>';
 [[1357,672,1432,740,'♂'],[1357,783,1432,838,'♀'],[493,944,531,1026,'♿'],[534,944,572,1026,'♀'],[575,944,613,1026,'♂']].forEach(w=>s+=`<rect class="r" style="fill:var(--card)" x="${w[0]}" y="${w[1]}" width="${w[2]-w[0]}" height="${w[3]-w[1]}" rx="6"/><text x="${(w[0]+w[2])/2}" y="${(w[1]+w[3])/2+11}" text-anchor="middle" font-size="32" fill="var(--ink)">${w[4]}</text>`);
-P.forEach(p=>s+=`<g class="m ${K[p[0]]=='p'?'p':''}" data-n="${p[0]}"><circle cx="${p[1]}" cy="${p[2]}" r="25" fill="${C[K[p[0]]]}"/><text x="${p[1]}" y="${p[2]+9}" text-anchor="middle">${p[0]}</text></g>`);
+P.forEach(p=>s+=`<g class="m ${K[p[0]]=='p'?'p':''}" data-n="${p[0]}" tabindex="0" role="button" aria-label="Nr. ${p[0]}"><circle cx="${p[1]}" cy="${p[2]}" r="25" fill="${C[K[p[0]]]}"/><text x="${p[1]}" y="${p[2]+9}" text-anchor="middle">${p[0]}</text></g>`);
 document.getElementById('sv').innerHTML=s;
 document.getElementById('lg').innerHTML=G.map(g=>`<div class="card lg"><h4 style="color:${g[1]=='p'?'#a8894a':C[g[1]]}">${g[0]}</h4>${g[2].map(i=>`<div class="it" data-n="${i[0]}"><span class="b ${g[1]=='p'?'p':''}" style="background:${C[g[1]]}">${i[0]}</span>${i[1]}</div>`).join('')}</div>`).join('');
-document.querySelectorAll('.it').forEach(el=>el.onclick=()=>{const n=el.dataset.n;document.querySelectorAll('.m').forEach(m=>m.classList.toggle('hl',m.dataset.n==n));document.querySelector('.map').scrollIntoView({behavior:'smooth',block:'nearest'})});
+const N={};G.forEach(g=>g[2].forEach(i=>N[i[0]]=[i[1],g[0]]));
+const box=document.getElementById('info'),map=document.querySelector('.map'),sv=document.getElementById('sv');let cur=null;
+function sel(n){cur=n;document.querySelectorAll('.m').forEach(m=>m.classList.toggle('hl',m.dataset.n==n));if(!n){box.classList.remove('on');return}
+const k=K[n],ev=E.filter(e=>e[2].includes('(Nr. '+n+')'));box.style.borderColor=C[k];
+box.innerHTML=`<span class="b ${k=='p'?'p':''}" style="background:${C[k]}">${n}</span><div><h3>${N[n][0]}</h3><p>${N[n][1]}</p>${ev.map(e=>`<p><b>${e[0]}</b> ${e[1]}</p>`).join('')}</div><button class="cl" aria-label="Schließen">×</button>`;
+box.classList.add('on');box.querySelector('.cl').onclick=()=>sel(null)}
+sv.addEventListener('click',e=>{const g=e.target.closest('.m');sel(g&&g.dataset.n!=cur?g.dataset.n:null);if(g)box.scrollIntoView({behavior:'smooth',block:'nearest'})});
+sv.addEventListener('keydown',e=>{const g=e.target.closest('.m');if(g&&(e.key=='Enter'||e.key==' ')){e.preventDefault();sel(g.dataset.n)}});
+document.querySelectorAll('.it').forEach(el=>el.onclick=()=>{const n=el.dataset.n;sel(n);const p=P.find(q=>q[0]==n);map.scrollTo({left:(p[1]-395)/1415*sv.clientWidth-map.clientWidth/2,behavior:'smooth'});map.scrollIntoView({behavior:'smooth',block:'nearest'})});
 function show(){const h=(location.hash||'#ablauf').slice(1);const id=['ablauf','plan','infos'].includes(h)?h:'ablauf';document.querySelectorAll('section').forEach(x=>x.classList.toggle('on',x.id==id));document.querySelectorAll('.tabs a').forEach(a=>a.classList.toggle('on',a.hash=='#'+id))}
 addEventListener('hashchange',show);show();
 </script></body></html>
